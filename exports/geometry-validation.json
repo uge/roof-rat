@@ -4,21 +4,29 @@
       "qty": 1,
       "print_bbox_mm": [
         312.0,
-        117.0,
+        147.0,
         42.0
       ],
-      "bed_contact_mm2": 32507,
-      "solid_mass_g_each": 418.8
+      "bed_contact_mm2": 37863,
+      "solid_mass_g_each": 467.6
     },
     "Lid": {
       "qty": 1,
       "print_bbox_mm": [
         280.0,
-        170.0,
+        185.0,
         67.9
       ],
-      "bed_contact_mm2": 29619,
-      "solid_mass_g_each": 344.7
+      "bed_contact_mm2": 38007,
+      "solid_mass_g_each": 398.6,
+      "NameEmboss_mm": [
+        80.0,
+        13.1
+      ],
+      "LogoEmboss_mm": [
+        73.9,
+        62.4
+      ]
     },
     "Wheel": {
       "qty": 4,
@@ -115,10 +123,10 @@
       "print_bbox_mm": [
         85.8,
         16.0,
-        64.5
+        64.2
       ],
-      "bed_contact_mm2": 1240,
-      "solid_mass_g_each": 56.2
+      "bed_contact_mm2": 1020,
+      "solid_mass_g_each": 55.7
     }
   },
   "interference": "none (except intended crush-rib press fit)",
@@ -128,22 +136,23 @@
     "Tray/DemoNozzleRestrictor": 2.858,
     "Tray/DemoNozzleBlank": 2.858
   },
-  "rake_tip_z_nominal": 3.48,
+  "wheel_gap_mm": 25.4,
+  "rake_tip_z_nominal": 3.75,
   "rake_tip_z_range": [
-    -3.52,
-    10.48
+    -3.25,
+    10.75
   ],
   "tray_underside_z": 30.0,
   "pipe_min_z": 86.87,
   "pole_axis_height": 111.0,
-  "jet_roof_impact_y": -127.7,
+  "jet_roof_impact_y": -142.7,
   "jet_to_pipe_area_ratio": 0.84,
   "area_ratio_all_restrictors": 0.3,
   "area_ratio_all_fans": 0.26,
   "head_envelope_mm": [
     368.6,
-    195.0,
+    207.7,
     139.9
   ],
-  "printed_mass_100pct_g": 1214
+  "printed_mass_100pct_g": 1315
 }

@@ -30,11 +30,20 @@ import MeshPart
 
 ROOT = Path(__file__).resolve().parent if '__file__' in globals() else Path('/home/uge/Development/roof-cleaner-claude')
 DOC_NAME = 'RoofCleanerHead'
+DEVICE_NAME = 'Roof Rat'
+NAME_FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 V = App.Vector
 R = App.Rotation
 
 PARAMETERS = [
     # --- printer ---------------------------------------------------------
+    ('CornerRadius', '3 mm', 'External corner radius: tray, lid plate, lugs, gusset (re-run after changing)'),
+    ('EdgeRadius', '1.2 mm', 'Edge radius on rake backbone and tines (re-run after changing)'),
+    ('EmbossHeight', '0.8 mm', 'Raised name/logo height on the lid top (re-run after changing)'),
+    ('NameHeight', '14 mm', 'Font size of the device name'),
+    ('NameMaxWidth', '80 mm', 'Name is scaled down if wider than this'),
+    ('LogoWidth', '72 mm', 'Rat logo width'),
+    ('BrandOffsetX', '85 mm', 'Name (left) / logo (right) centre distance from the elbow'),
     ('BedX', '320 mm', 'Bambu H2S usable bed X (as specified)'),
     ('BedY', '320 mm', 'Bambu H2S usable bed Y'),
     ('MaxZ', '320 mm', 'Conservative build height'),
@@ -56,7 +65,7 @@ PARAMETERS = [
     ('PipeStubLength', '300 mm', 'Visual pipe stub length'),
     # --- plenum ------------------------------------------------------------
     ('BodyWidth', '280 mm', 'Plenum width across the roof'),
-    ('BodyDepth', '110 mm', 'Plenum depth along the slope'),
+    ('BodyDepth', '140 mm', 'Plenum depth along the slope (sized so the lugs fit the wheel spacing)'),
     ('BodyHeight', '48 mm', 'Plenum outside height (tray + lid)'),
     ('RideHeight', '30 mm', 'Plenum underside above roof'),
     ('Wall', '3 mm', 'Floor and rear wall thickness'),
@@ -97,7 +106,7 @@ PARAMETERS = [
     ('WheelHubDiameter', '24 mm', 'Hub boss diameter'),
     ('WheelWeb', '6 mm', 'Web thickness between hub and rim'),
     ('WheelRim', '8 mm', 'Radial rim thickness'),
-    ('AxleY', '40 mm', 'Axle distance from body centre along slope (+/-)'),
+    ('WheelSpacingGap', '25.4 mm', 'Clear gap between front and rear wheels (1 in)'),
     ('LugLength', '16 mm', 'Axle lug projection beyond side wall'),
     ('LugWidth', '28 mm', 'Axle lug width along slope'),
     ('LugTop', '58 mm', 'Axle lug top height'),
@@ -163,6 +172,7 @@ DERIVED = [
     ('BodyTop', 'RideHeight + BodyHeight', 'Lid top'),
     ('JetTilt', 'NozzleAngle - 90 deg', 'Rotation of +Z onto the reversed jet axis'),
     ('NozzlePitch', 'NozzleSpan / (NozzleCount - 1)', 'Jet spacing'),
+    ('AxleY', '(WheelDiameter + WheelSpacingGap) / 2', 'Axle distance from body centre along slope (+/-)'),
     ('AxleZ', 'WheelDiameter / 2', 'Axle height (wheels touch Z=0)'),
     ('AxleBaseX', 'BodyWidth / 2 + LugLength', 'Lug outer face X'),
     ('JournalEnd', 'AxleCollarLength + WheelGap + WheelWidth + WheelEndPlay', 'Groove start from lug face'),
@@ -243,6 +253,36 @@ def _common(doc, name, a, b):
     obj.Shapes = [a, b]
     obj.Refine = True
     return obj
+
+
+def _round(doc, box, radius_alias, pick):
+    """Round selected edges of a primitive box.  A Part::Box always has the same
+    edge numbering, so the selection survives parameter changes; the radius is a
+    plain number in Part::Fillet, so changing it needs a re-run."""
+    doc.recompute()
+    bb = box.Shape.BoundBox
+    edges = [i + 1 for i, e in enumerate(box.Shape.Edges) if pick(e.BoundBox, bb)]
+    assert edges, f'no edges picked on {box.Name}'
+    r = float(doc.Params.get(radius_alias).Value)
+    fil = doc.addObject('Part::Fillet', box.Name + 'Rounded')
+    fil.Base = box
+    fil.Edges = [(i, r, r) for i in edges]
+    box.Visibility = False
+    return fil
+
+
+_T = 1e-6
+def _vertical(e, bb): return e.XLength < _T and e.YLength < _T
+def _on_top(e, bb): return abs(e.ZMin - bb.ZMax) < _T and abs(e.ZMax - bb.ZMax) < _T
+def _on_bottom(e, bb): return abs(e.ZMin - bb.ZMin) < _T and abs(e.ZMax - bb.ZMin) < _T
+def _any(e, bb): return True
+
+
+def _curve_type(e):
+    try:
+        return e.Curve.TypeId
+    except TypeError:          # degenerate edges have no curve
+        return None
 
 
 def _hide(*objs):
@@ -332,7 +372,7 @@ def _screw_points():
     pts = []
     for sx in (1, -1):
         for sy in (1, -1):
-            pts.append((f'{sx} * ({p}BodyWidth - {p}SideWall) / 2', f'{sy} * 45 mm'))
+            pts.append((f'{sx} * ({p}BodyWidth - {p}SideWall) / 2', f'{sy} * ({p}BodyDepth / 2 - 10 mm)'))
         pts.append((f'{sx} * {p}SegmentPitch / 2', f'{p}BodyDepth / 2 - {p}FrontWall / 2'))
         pts.append((f'{sx} * 4 * {p}NozzlePitch', f'-{p}BodyDepth / 2 + {p}Wall + 1 mm'))
     return pts
@@ -341,14 +381,19 @@ def _screw_points():
 # ---------------------------------------------------------------- tray
 def build_tray(doc, n_jets, n_seg):
     p = P
-    outer = [_box(doc, 'TrayBlock', f'{p}BodyWidth', f'{p}BodyDepth', f'{p}TrayTop - {p}RideHeight',
-                  x=f'-{p}BodyWidth / 2', y=f'-{p}BodyDepth / 2', z=f'{p}RideHeight')]
+    block = _box(doc, 'TrayBlock', f'{p}BodyWidth', f'{p}BodyDepth', f'{p}TrayTop - {p}RideHeight',
+                 x=f'-{p}BodyWidth / 2', y=f'-{p}BodyDepth / 2', z=f'{p}RideHeight')
+    # round vertical corners and the bottom perimeter; the lid seam stays sharp
+    outer = [_round(doc, block, 'CornerRadius', lambda e, bb: _vertical(e, bb) or _on_bottom(e, bb))]
     for sx, sname in ((1, 'R'), (-1, 'L')):
         for sy, yname in ((1, 'Up'), (-1, 'Down')):
             x0 = f'{p}BodyWidth / 2 - 1 mm' if sx > 0 else f'-{p}AxleBaseX'
-            outer.append(_box(doc, f'Lug{sname}{yname}', f'{p}LugLength + 1 mm', f'{p}LugWidth',
-                              f'{p}LugTop - {p}RideHeight', x=x0,
-                              y=f'{sy} * {p}AxleY - {p}LugWidth / 2', z=f'{p}RideHeight'))
+            lug = _box(doc, f'Lug{sname}{yname}', f'{p}LugLength + 1 mm', f'{p}LugWidth',
+                       f'{p}LugTop - {p}RideHeight', x=x0,
+                       y=f'{sy} * {p}AxleY - {p}LugWidth / 2', z=f'{p}RideHeight')
+            # round every lug edge except those buried in the side wall
+            inner = (lambda e, bb: e.XMax < bb.XMin + _T) if sx > 0 else (lambda e, bb: e.XMin > bb.XMax - _T)
+            outer.append(_round(doc, lug, 'CornerRadius', lambda e, bb, inner=inner: not inner(e, bb)))
     for k in range(n_seg):
         outer.append(_wedge_rail(doc, f'Rail{k}', f'{p}SegmentPitch * ({k} - ({p}RakeSegments - 1) / 2)',
                                  f'{p}RailBase / 2', f'{p}RailDepth', '-1 mm',
@@ -414,8 +459,9 @@ def build_tray(doc, n_jets, n_seg):
 def build_lid(doc, n_jets):
     p = P
     tilt = f'{p}BendSweep'
-    plate_elbow = [_box(doc, 'LidPlate', f'{p}BodyWidth', f'{p}BodyDepth', f'{p}LidThickness',
-                        x=f'-{p}BodyWidth / 2', y=f'-{p}BodyDepth / 2', z=f'{p}TrayTop'),
+    plate = _box(doc, 'LidPlate', f'{p}BodyWidth', f'{p}BodyDepth', f'{p}LidThickness',
+                 x=f'-{p}BodyWidth / 2', y=f'-{p}BodyDepth / 2', z=f'{p}TrayTop')
+    plate_elbow = [_round(doc, plate, 'CornerRadius', lambda e, bb: _vertical(e, bb) or _on_top(e, bb)),
                    _elbow(doc, 'ElbowOuter', f'{p}NeckOD / 2')]
     base = _fuse(doc, 'LidPlateElbow', plate_elbow, refine=False)
     # Fillet the elbow/plate seam on the lid top before the neck and gusset are added
@@ -427,7 +473,7 @@ def build_lid(doc, n_jets):
     reach = float(doc.Params.get('NeckOD').Value) / 2 + 1
     seam = [i + 1 for i, e in enumerate(base.Shape.Edges)
             if abs(e.BoundBox.ZMin - top) < 1e-4 and abs(e.BoundBox.ZMax - top) < 1e-4
-            and e.Curve.TypeId != 'Part::GeomLine' and max(abs(e.BoundBox.XMin), abs(e.BoundBox.XMax)) <= reach]
+            and _curve_type(e) not in ('Part::GeomLine', None) and max(abs(e.BoundBox.XMin), abs(e.BoundBox.XMax)) <= reach]
     assert seam, 'elbow/lid seam edges not found'
     rad = float(doc.Params.get('ElbowFilletRadius').Value)
     fil = doc.addObject('Part::Fillet', 'LidElbowFillet')
@@ -436,9 +482,12 @@ def build_lid(doc, n_jets):
     outer = plate_elbow + [base, fil,
              _cyl(doc, 'NeckOuter', f'{p}NeckOD / 2', f'{p}NeckLength',
                   y=f'{p}BendExitY', z=f'{p}BendExitZ', axis=(1, 0, 0), angle=tilt),
-             _box(doc, 'Gusset', f'{p}GussetThickness', f'{p}GussetLength + 15 mm', f'{p}BendExitZ - {p}TrayTop',
-                  x=f'-{p}GussetThickness / 2', y=f'-{p}BodyDepth / 2 - {p}GussetLength', z=f'{p}TrayTop')]
-    lid_outer = _fuse(doc, 'LidOuterFuse', [fil] + outer[-2:])
+             _round(doc, _box(doc, 'Gusset', f'{p}GussetThickness', f'{p}GussetLength + 15 mm',
+                              f'{p}BendExitZ - {p}TrayTop', x=f'-{p}GussetThickness / 2',
+                              y=f'-{p}BodyDepth / 2 - {p}GussetLength', z=f'{p}TrayTop'),
+                    'CornerRadius', lambda e, bb: _vertical(e, bb) and abs(e.YMin - bb.YMin) < _T)]
+    brand = build_branding(doc)
+    lid_outer = _fuse(doc, 'LidOuterFuse', [fil] + outer[-2:] + brand)
     cav, bores, _ = _air_pieces(doc, n_jets, 'Lid')
     holes = [cav] + bores
     py, pz = _along(f'{p}BendExitY', f'{p}BendExitZ', tilt, f'{p}NeckPassage + {p}PinPosition')
@@ -451,6 +500,92 @@ def build_lid(doc, n_jets):
     lid = _cut(doc, 'Lid', lid_outer, tool)
     _hide(*outer, lid_outer, *holes, tool)
     return lid
+
+
+# ---------------------------------------------------------------- branding
+def _prism(face, h):
+    return face.extrude(V(0, 0, h))
+
+
+def _ellipse(cx, cy, a, b, rot=0.0):
+    e = Part.Ellipse(V(0, 0, 0), a, b).toShape()
+    f = Part.Face(Part.Wire(e))
+    f.rotate(V(), V(0, 0, 1), rot)
+    f.translate(V(cx, cy, 0))
+    return f
+
+
+def _circle(cx, cy, r):
+    return Part.Face(Part.Wire(Part.makeCircle(r, V(cx, cy, 0))))
+
+
+def _poly(pts):
+    return Part.Face(Part.makePolygon([V(x, y, 0) for x, y in pts] + [V(*pts[0], 0)]))
+
+
+def _bar(x0, y0, length, width, ang):
+    f = _poly([(0, -width / 2), (length, -width / 2), (length, width / 2), (0, width / 2)])
+    f.rotate(V(), V(0, 0, 1), ang)
+    f.translate(V(x0, y0, 0))
+    return f
+
+
+def rat_logo_shape(h):
+    """Original 'roof rat' mark: a rat standing on a roof peak, built from simple
+    shapes (units ~mm before scaling, rat facing +X)."""
+    add = [
+        _poly([(-40, -26), (0, -6), (40, -26), (40, -32), (0, -12), (-40, -32)]),   # roof peak
+        _ellipse(-2, 6, 18, 10),                    # body
+        _ellipse(19, 9, 9, 6.5, -15),               # head
+        _poly([(22, 13.5), (32.5, 5.5), (21, 3.5)]),  # snout
+        _circle(32.5, 5.5, 1.6),                    # nose
+        _circle(15.5, 17, 5),                       # ear
+        _poly([(8, -11.5), (12, -11.5), (12, 0), (8, 0)]),        # front leg
+        _poly([(-15, -13), (-10.5, -13), (-10.5, 0), (-15, 0)]),  # back leg
+        _ellipse(12, -11, 3.5, 1.8), _ellipse(-10, -12.5, 3.5, 1.8),  # feet
+        _bar(31, 6.5, 8, 1.0, 18), _bar(31, 5.0, 8, 1.0, -12),   # whiskers
+    ]
+    tail_box = Part.makeBox(27, 16, h, V(-45, -12, 0))
+    tail = _prism(_circle(-30, 2, 11), h).cut(_prism(_circle(-30.5, 3.2, 9.4), h)).common(tail_box)
+    solid = _prism(add[0], h).multiFuse([_prism(f, h) for f in add[1:]] + [tail])
+    cuts = [_prism(_circle(15.5, 17.3, 2.6), h + 2), _prism(_circle(22.5, 10.5, 1.4), h + 2)]  # inner ear, eye
+    for c in cuts:
+        c.translate(V(0, 0, -1))
+    return solid.cut(Part.makeCompound(cuts)).removeSplitter()
+
+
+def build_branding(doc):
+    """Raised name (left of the elbow) and rat logo (right) on the lid top.
+    Static shapes positioned from the sheet at build time; re-run after changes."""
+    q = lambda a: float(doc.Params.get(a).Value)
+    h = q('EmbossHeight') + 0.2                 # sinks 0.2 mm into the plate to avoid coplanar faces
+    z0 = q('BodyTop') - 0.2
+    off = q('BrandOffsetX')
+    # name
+    letters = []
+    for char_wires in Part.makeWireString(DEVICE_NAME, NAME_FONT, q('NameHeight')):
+        if char_wires:
+            letters.append(Part.makeFace(char_wires, 'Part::FaceMakerBullseye').extrude(V(0, 0, h)))
+    name = Part.makeCompound(letters)
+    bb = name.BoundBox
+    k = min(1.0, q('NameMaxWidth') / bb.XLength)
+    name = name.transformGeometry(App.Matrix(k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)) if k < 1 else name
+    bb = name.BoundBox
+    name.translate(V(-off - (bb.XMin + bb.XMax) / 2, -(bb.YMin + bb.YMax) / 2, z0))
+    # logo
+    logo = rat_logo_shape(h)
+    bb = logo.BoundBox
+    k = q('LogoWidth') / bb.XLength
+    logo = logo.transformGeometry(App.Matrix(k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1))
+    bb = logo.BoundBox
+    logo.translate(V(off - (bb.XMin + bb.XMax) / 2, -(bb.YMin + bb.YMax) / 2, z0))
+    feats = []
+    for nm, shp in (('NameEmboss', name), ('LogoEmboss', logo)):
+        f = doc.addObject('Part::Feature', nm)
+        f.Shape = shp
+        f.Visibility = False
+        feats.append(f)
+    return feats
 
 
 # ---------------------------------------------------------------- wheel, axle, clip, pins
@@ -548,15 +683,16 @@ def build_pin(doc, name, length_alias):
 def build_rake_segment(doc, n_tines):
     """One slide-on segment centred at x = 0 (assembly frame, nominal height)."""
     p = P
-    backbone = _box(doc, 'SegBackbone', f'{p}SegmentWidth', f'{p}RakeOuterY - {p}RakeRearY', f'{p}RakeHeight',
+    backbone_box = _box(doc, 'SegBackbone', f'{p}SegmentWidth', f'{p}RakeOuterY - {p}RakeRearY', f'{p}RakeHeight',
                     x=f'-{p}SegmentWidth / 2', y=f'{p}RakeRearY', z=f'{p}RakeBottom')
+    backbone = _round(doc, backbone_box, 'EdgeRadius', _any)
     tines = []
     for i in range(n_tines):
         x = f'{p}TinePitch * ({i} - ({p}TinesPerSegment - 1) / 2) - {p}TineWidth / 2'
         y = f'{p}TineRootY - {p}TineThickness / 2 * cos({p}TineTilt)'
         z = f'{p}TineRootZ - {p}TineThickness / 2 * sin({p}TineTilt)'
-        tines.append(_box(doc, f'Tine{i:02d}', f'{p}TineWidth', f'{p}TineThickness', f'{p}TineLength',
-                          x=x, y=y, z=z, axis=(1, 0, 0), angle=f'{p}TineTilt'))
+        tines.append(_round(doc, _box(doc, f'Tine{i:02d}', f'{p}TineWidth', f'{p}TineThickness', f'{p}TineLength',
+                                      x=x, y=y, z=z, axis=(1, 0, 0), angle=f'{p}TineTilt'), 'EdgeRadius', _any))
     solid = _fuse(doc, 'SegSolid', [backbone] + tines)
     groove = _wedge_rail(doc, 'SegGroove', '0 mm', f'{p}RailBase / 2 + {p}RailClearance',
                          f'{p}RailDepth + {p}RailClearance', '-1 mm',
@@ -797,6 +933,16 @@ def validate_geometry(doc):
         r['parts'][name] = dict(qty=qty, print_bbox_mm=[round(bb.XLength, 1), round(bb.YLength, 1), round(bb.ZLength, 1)],
                                 bed_contact_mm2=round(contact), solid_mass_g_each=round(g, 1))
     # hex flats must be horizontal (pin passes flat-to-flat)
+    # branding: logo is one connected solid, and both clear the elbow and screw holes
+    assert len(doc.LogoEmboss.Shape.Solids) == 1, f'logo has {len(doc.LogoEmboss.Shape.Solids)} islands'
+    for nm in ('NameEmboss', 'LogoEmboss'):
+        shp = doc.getObject(nm).Shape
+        clear = min([shp.distToShape(doc.LidElbowFillet.Shape.common(
+            Part.makeBox(400, 400, 1, V(-200, -200, _q(s, 'BodyTop') + 0.5))))[0]] +
+            [shp.distToShape(o.Shape)[0] for o in doc.Objects if o.Name.startswith('LidScrewHole')])
+        assert clear > 2, f'{nm} only {clear:.1f} mm from the elbow/screw holes'
+        bb = shp.BoundBox
+        r['parts'].setdefault('Lid', {})[f'{nm}_mm'] = [round(bb.XLength, 1), round(bb.YLength, 1)]
     pocket = doc.AxlePocketRUp.Shape.BoundBox
     assert abs(pocket.ZLength - (_q(s, 'AxleHex') + _q(s, 'HexClearance'))) < 0.05, 'hex pocket orientation'
 
@@ -835,6 +981,13 @@ def validate_geometry(doc):
 
     wheels = [shapes[n] for n in names if n.startswith('Wheel')]
     wheel_min = min(w.optimalBoundingBox().ZMin for w in wheels)
+    gap_req = _q(s, 'WheelSpacingGap')
+    for side in ('R', 'L'):
+        gap = shapes[f'Wheel{side}Up'].distToShape(shapes[f'Wheel{side}Down'])[0]
+        assert gap >= gap_req - 0.01, f'wheel gap {gap:.2f} < {gap_req}'
+    r['wheel_gap_mm'] = round(gap, 2)
+    lug = doc.LugRUp.Shape.BoundBox
+    assert lug.YMax <= _q(s, 'BodyDepth') / 2 - _q(s, 'CornerRadius'), 'axle lug overhangs the body corner'
     assert abs(wheel_min) < 0.01, f'wheels do not sit on roof ({wheel_min})'
     segs = [shapes[n] for n in names if n.startswith('Segment')]
     r['rake_tip_z_nominal'] = round(min(x.optimalBoundingBox().ZMin for x in segs), 2)
