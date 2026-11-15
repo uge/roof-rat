@@ -1,0 +1,74 @@
+[
+  {
+    "file": "print/Tray.stl",
+    "qty": 1,
+    "material": "ASA or PETG",
+    "orientation": "floor down, as assembled; no supports"
+  },
+  {
+    "file": "print/Lid.stl",
+    "qty": 1,
+    "material": "ASA or PETG",
+    "orientation": "plate down; gusset carries socket; tree supports under socket sides"
+  },
+  {
+    "file": "print/Wheel.stl",
+    "qty": 4,
+    "material": "TPU 95A (or PETG)",
+    "orientation": "axis vertical"
+  },
+  {
+    "file": "print/Axle.stl",
+    "qty": 4,
+    "material": "PETG/ASA, 100% infill or 6 walls",
+    "orientation": "lying on its flat (layers along the axle)"
+  },
+  {
+    "file": "print/WheelRetainer.stl",
+    "qty": 4,
+    "material": "PETG",
+    "orientation": "flat"
+  },
+  {
+    "file": "print/AxleLockPin.stl",
+    "qty": 4,
+    "material": "PETG",
+    "orientation": "lying on its flat"
+  },
+  {
+    "file": "print/RakeLockPin.stl",
+    "qty": 3,
+    "material": "PETG",
+    "orientation": "lying on its flat"
+  },
+  {
+    "file": "print/NozzleRestrictor.stl",
+    "qty": "optional, 0-NozzleCount",
+    "material": "PETG/ASA",
+    "orientation": "optional, as needed: shank end down"
+  },
+  {
+    "file": "print/NozzleDeflector.stl",
+    "qty": "optional, 0-NozzleCount",
+    "material": "PETG/ASA",
+    "orientation": "optional, as needed: shank end down"
+  },
+  {
+    "file": "print/NozzleFan.stl",
+    "qty": "optional, 0-NozzleCount",
+    "material": "PETG/ASA",
+    "orientation": "optional, as needed: shank end down"
+  },
+  {
+    "file": "print/NozzleBlank.stl",
+    "qty": "optional, 0-NozzleCount",
+    "material": "PETG/ASA",
+    "orientation": "optional, as needed: shank end down"
+  },
+  {
+    "file": "print/RakeSegment.stl",
+    "qty": 3,
+    "material": "TPU 95A",
+    "orientation": "upside down: backbone top on bed, tines up"
+  }
+]

@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*.FCBak
+*.FCStd1
+
+# Claude Code session data / memory (not project files)
+claude-config/

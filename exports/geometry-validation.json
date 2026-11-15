@@ -1,0 +1,149 @@
+{
+  "parts": {
+    "Tray": {
+      "qty": 1,
+      "print_bbox_mm": [
+        312.0,
+        117.0,
+        42.0
+      ],
+      "bed_contact_mm2": 32507,
+      "solid_mass_g_each": 418.8
+    },
+    "Lid": {
+      "qty": 1,
+      "print_bbox_mm": [
+        280.0,
+        170.0,
+        67.9
+      ],
+      "bed_contact_mm2": 29619,
+      "solid_mass_g_each": 344.7
+    },
+    "Wheel": {
+      "qty": 4,
+      "print_bbox_mm": [
+        80.0,
+        80.0,
+        18.0
+      ],
+      "bed_contact_mm2": 746,
+      "solid_mass_g_each": 62.2
+    },
+    "Axle": {
+      "qty": 4,
+      "print_bbox_mm": [
+        41.3,
+        20.0,
+        15.8
+      ],
+      "bed_contact_mm2": 179,
+      "solid_mass_g_each": 6.0
+    },
+    "WheelRetainer": {
+      "qty": 4,
+      "print_bbox_mm": [
+        20.0,
+        29.2,
+        3.0
+      ],
+      "bed_contact_mm2": 286,
+      "solid_mass_g_each": 1.1
+    },
+    "AxleLockPin": {
+      "qty": 4,
+      "print_bbox_mm": [
+        9.0,
+        33.0,
+        6.6
+      ],
+      "bed_contact_mm2": 105,
+      "solid_mass_g_each": 0.9
+    },
+    "RakeLockPin": {
+      "qty": 3,
+      "print_bbox_mm": [
+        9.0,
+        16.0,
+        6.6
+      ],
+      "bed_contact_mm2": 59,
+      "solid_mass_g_each": 0.5
+    },
+    "NozzleRestrictor": {
+      "qty": 0,
+      "print_bbox_mm": [
+        13.7,
+        14.0,
+        18.0
+      ],
+      "bed_contact_mm2": 69,
+      "solid_mass_g_each": 2.4
+    },
+    "NozzleDeflector": {
+      "qty": 0,
+      "print_bbox_mm": [
+        14.6,
+        14.0,
+        24.7
+      ],
+      "bed_contact_mm2": 97,
+      "solid_mass_g_each": 2.7
+    },
+    "NozzleFan": {
+      "qty": 0,
+      "print_bbox_mm": [
+        13.7,
+        14.0,
+        18.0
+      ],
+      "bed_contact_mm2": 97,
+      "solid_mass_g_each": 2.3
+    },
+    "NozzleBlank": {
+      "qty": 0,
+      "print_bbox_mm": [
+        13.7,
+        13.9,
+        18.0
+      ],
+      "bed_contact_mm2": 147,
+      "solid_mass_g_each": 2.4
+    },
+    "RakeSegment": {
+      "qty": 3,
+      "print_bbox_mm": [
+        85.8,
+        16.0,
+        64.5
+      ],
+      "bed_contact_mm2": 1240,
+      "solid_mass_g_each": 56.2
+    }
+  },
+  "interference": "none (except intended crush-rib press fit)",
+  "insert_crush_rib_overlap_mm3": {
+    "Tray/DemoNozzleDeflector": 2.858,
+    "Tray/DemoNozzleFan": 2.858,
+    "Tray/DemoNozzleRestrictor": 2.858,
+    "Tray/DemoNozzleBlank": 2.858
+  },
+  "rake_tip_z_nominal": 3.48,
+  "rake_tip_z_range": [
+    -3.52,
+    10.48
+  ],
+  "tray_underside_z": 30.0,
+  "pipe_min_z": 86.87,
+  "pole_axis_height": 111.0,
+  "jet_roof_impact_y": -127.7,
+  "jet_to_pipe_area_ratio": 0.84,
+  "area_ratio_all_restrictors": 0.3,
+  "area_ratio_all_fans": 0.26,
+  "head_envelope_mm": [
+    368.6,
+    195.0,
+    139.9
+  ],
+  "printed_mass_100pct_g": 1214
+}

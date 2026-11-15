@@ -1,0 +1,90 @@
+# Roof cleaner head — draft 2 (Bambu H2S, 320 × 320 bed)
+
+A wheeled head for the end of a 15–20 ft PVC pole that lies roughly parallel to the roof. Air from a leaf blower or a shop-vac exhaust travels up the pole, through a swept elbow, and into a plenum. From there, 14 jets blow downhill toward the gutter. Three slide-on TPU rake segments on the uphill edge drag debris down when you pull.
+
+![assembly](docs/renders/iso_uphill.png)
+
+## Build / regenerate
+
+```bash
+/home/uge/.local/bin/freecadcmd /home/uge/Development/roof-cleaner-claude/build.py   # model + checks + exports
+python3 render_views.py      # PNGs via the FreeCAD GUI MCP addon (desktop must be running)
+```
+
+All sizes come from the `Params` spreadsheet in `exports/RoofCleanerHead.FCStd`. If you change `NozzleCount`, `RakeSegments` or `TinesPerSegment`, re-run `build.py`. Frame: the roof is Z=0, +Y points up the slope, and the pole arrives from −Y.
+
+## Printed parts (`exports/print/`, already oriented for the bed)
+
+| Part | Qty | Material | Orientation | Bed footprint (mm) |
+| --- | --- | --- | --- | --- |
+| Tray | 1 | ASA (or PETG) | floor down, **no supports** | 312 × 117 × 42 |
+| Lid | 1 | ASA (or PETG) | plate down; the gusset holds up the socket, plus tree supports along the socket's sides | 280 × 170 × 68 |
+| Wheel | 4 | TPU 95A (or PETG) | axis vertical | 80 × 80 × 18 |
+| Axle | 4 | PETG/ASA, 100 % infill or 6 walls | lying on its built-in flat, so layers run along the axle | 41 × 20 × 16 |
+| WheelRetainer | 4 | PETG | flat | 20 × 29 × 3 |
+| AxleLockPin | 4 | PETG | on its flat | 9 × 33 × 7 |
+| RakeSegment | 3 | TPU 95A | upside down: backbone on the bed, tines up | 86 × 16 × 65 |
+| RakeLockPin | 3 | PETG | on its flat | 9 × 16 × 7 |
+| Nozzle inserts (4 types) | optional, 0–14 | PETG/ASA | shank end down | ≈14 × 14 × 18–27 |
+
+The tray uses 312 of the 320 mm bed width, which leaves 4 mm per side. If Bambu Studio's exclusion zone gets in the way, rotate the tray 90°; it is only 117 mm deep.
+
+**Hardware:** 8 × M4×20 self-tapping screws for the lid (6 mm plate + 14 mm pilot). One 3/16" or M5 bolt through the socket to pin the pole. Seal the lid joint with RTV or a bead of silicone.
+
+## Lid
+
+The lid plate is 6 mm thick. The plenum interior is unchanged, because the body is 3 mm taller. Where the elbow rises out of the plate there is a 4 mm fillet for strength (`LidElbowFillet`, a FreeCAD Fillet feature). It's limited to 4 mm because OpenCascade's fillet fails above about 4 mm on this curved seam, where the elbow meets the plate at an angle. Part::Fillet stores edge numbers, so re-run `build.py` after changing any lid or elbow size instead of only recomputing in the GUI.
+
+![lid fillet](docs/renders/lid_fillet.png)
+
+## How the wheels mount
+
+```
+side wall ─ lug ─┬─ hex pocket ◄── Axle hex shank (can't turn)
+                 └─ lock pin ↓ through lug + shank (stops the axle pulling out)
+Axle: [hex shank | collar | Ø12 journal ── Wheel ── | groove ◄ WheelRetainer clip | chamfered lip]
+```
+
+1. Push an axle into a lug, with its printed flat facing **down** (hex flats are then top and bottom).
+2. Drop an `AxleLockPin` down through the lug and the axle. It stays in under gravity and comes out with fingers.
+3. Slide the wheel onto the journal, then snap the `WheelRetainer` into the groove, opening facing down and tab up. Pull the tab to remove it.
+
+## How the rake mounts
+
+Each segment slides down a vertical dovetail rail on the tray front, and a `RakeLockPin` pushes in through the segment into the rail. Each rail has **three holes, 7 mm apart**, which set the tine tips at about **+10.5 / +3.5 / −3.5 mm** relative to the roof. The negative setting preloads the TPU tines against the shingles. Segments can be replaced individually, for example if you want stiffer tines on one section. A 45° wedge under each rail lets the tray print without supports.
+
+## Optional nozzle inserts
+
+![nozzles](docs/renders/nozzle_inserts.png)
+
+Each of the 14 jet exits has a Ø14 × 10 mm counterbore along the jet axis. Its flat bottom is the seat for an insert. With no insert fitted, the jet works as a plain Ø10 bore. Inserts are held by three crush ribs, which give 0.1 mm of radial interference. The blower pushes on an insert with well under 1 N, so friction is enough. There's no key, so you can **twist an insert to aim it**. Pull inserts out with pliers.
+
+| Insert | What it does | Outlet | Area vs pipe if all 14 fitted |
+| --- | --- | --- | --- |
+| `NozzleRestrictor` | Faster, narrower jet; tapered inlet | Ø6 (`RestrictorBore`) | 0.30 |
+| `NozzleFan` | Flat sheet of air for lifting moss and needles | 2.2 × 11 slot (twist to set the sheet's angle) | 0.26 |
+| `NozzleDeflector` | Turns the jet 25° | Ø8 bore with a swept bend; twist to aim sideways, steeper or flatter | 0.53 |
+| `NozzleBlank` | Plugs a jet so more air goes to the others | none (knob to pull) | — |
+
+With no inserts the ratio is 0.84. Mix inserts as needed; for example, put deflectors on the outer jets to spread the air wider. Print the inserts in PETG or ASA, standing on the shank end, 2–3 g each. The assembly shows one of each on the four right-hand jets as an example (`DemoNozzle*`). If the press fit is too tight or too loose, adjust `CrushRibInterference`.
+
+## Checks passing (`exports/geometry-validation.json`)
+
+- Each part is a single valid solid. Every STL is closed and manifold.
+- Every part fits 320 × 320 × 320 in its print orientation and has a flat face on the bed.
+- No interference across the whole assembly: tray, lid, 4 wheels, 4 axles, 4 retainers, 4 axle pins, 3 rake segments, 3 rake pins, the pipe stub and the demo nozzle inserts. The only overlap is the intended crush-rib press fit, 2.9 mm³ per insert.
+- Hex flats are horizontal, so each lock pin passes flat-to-flat through its axle.
+- The air path (socket → elbow → plenum → 14 jets) is one connected volume. No screw, axle or pin hole breaks into the plenum.
+- Wheels sit on Z=0. The tray underside is 30 mm above the roof, and the pole axis is 111 mm above it.
+- `PipeAngle` from −5° to +10° rebuilds and passes. At −10°, the socket drops below the lid plate.
+- Printed mass at 100 % solid is about 1.2 kg. At normal infill, expect roughly 0.65–0.75 kg.
+
+These are CAD checks only. They don't test snap-fit force, wear, strength or airflow.
+
+## Open questions / next iterations
+
+1. **Weight at the pole tip:** about 0.65 kg on a 20 ft lever is a lot. The jet bar (solid) and the 3 mm lid plate are the easiest places to cut weight.
+2. **Pipe size vs. air source:** a leaf blower probably wants 2" pipe (`PipeOD` 60.33, `PipeID` 52.5); a shop-vac exhaust suits 1-1/2". You still need a blower-to-pipe adapter at the ground end.
+3. **Even jet flow:** a diffuser baffle under the elbow inlet, or graded jet sizes.
+4. **Retainer clip snap:** print one clip and one axle first to test the snap. The fit is set by `ClipThroat`; open it up to 7.8–8.0 if the clip is too stiff.
+5. **Wheel tread:** the TPU tread has a quarter-round overhang at the bed. Reduce `WheelEdgeRadius` if the first layers droop.
