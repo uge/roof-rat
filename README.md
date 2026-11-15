@@ -13,6 +13,19 @@ python3 render_views.py      # PNGs via the FreeCAD GUI MCP addon (desktop must 
 
 All sizes come from the `Params` spreadsheet in `exports/RoofCleanerHead.FCStd`. If you change `NozzleCount`, `RakeSegments` or `TinesPerSegment`, re-run `build.py`. Frame: the roof is Z=0, +Y points up the slope, and the pole arrives from −Y.
 
+## Print plates (`exports/print/*.3mf`)
+
+These open directly in Bambu Studio. Each part is a separate object, already oriented and laid out on the 320 × 320 bed. The optional nozzle inserts are not on any plate; print them from their STLs when needed.
+
+| Plate | Material | Contents |
+| --- | --- | --- |
+| `Plate1_Tray_ASA.3mf` | ASA (or PETG) | Tray |
+| `Plate2_Lid_ASA.3mf` | ASA (or PETG) | Lid (switch filament for the top 0.8 mm to colour the name and logo) |
+| `Plate3_Wheels_RakeSegments_TPU.3mf` | TPU 95A | 4 wheels, 3 rake segments |
+| `Plate4_Axles_Pins_Retainers_PETG.3mf` | PETG | 4 axles, 4 wheel retainers, 4 axle lock pins, 3 rake lock pins |
+
+The build checks that every copy sits on the bed with at least 3 mm between parts, and that the plates hold exactly the quantities in the table below (`plates.json`). These are plain 3MF files, so Bambu Studio may ask to load them as geometry only. Pick your printer and filament profiles after loading. Turn on tree supports for the lid (around the socket sides) and use 100 % infill or 6 walls for the axles.
+
 ## Printed parts (`exports/print/`, already oriented for the bed)
 
 | Part | Qty | Material | Orientation | Bed footprint (mm) |

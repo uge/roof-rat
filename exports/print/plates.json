@@ -1,0 +1,34 @@
+[
+  {
+    "file": "print/Plate1_Tray_ASA.3mf",
+    "material": "ASA (or PETG)",
+    "parts": {
+      "Tray": 1
+    }
+  },
+  {
+    "file": "print/Plate2_Lid_ASA.3mf",
+    "material": "ASA (or PETG)",
+    "parts": {
+      "Lid": 1
+    }
+  },
+  {
+    "file": "print/Plate3_Wheels_RakeSegments_TPU.3mf",
+    "material": "TPU 95A",
+    "parts": {
+      "Wheel": 4,
+      "RakeSegment": 3
+    }
+  },
+  {
+    "file": "print/Plate4_Axles_Pins_Retainers_PETG.3mf",
+    "material": "PETG",
+    "parts": {
+      "Axle": 4,
+      "WheelRetainer": 4,
+      "AxleLockPin": 4,
+      "RakeLockPin": 3
+    }
+  }
+]

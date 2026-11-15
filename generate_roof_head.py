@@ -1008,6 +1008,97 @@ def validate_geometry(doc):
     return r
 
 
+# ---------------------------------------------------------------- 3MF print plates
+# (part, x, y, rotate 90 deg about Z) in bed coordinates, origin at the bed's front-left
+# corner.  Nozzle inserts are optional and deliberately left off these plates.
+PLATES = [
+    ('Plate1_Tray_ASA', 'ASA (or PETG)', [('Tray', 160, 160, False)]),
+    ('Plate2_Lid_ASA', 'ASA (or PETG)', [('Lid', 160, 160, False)]),
+    ('Plate3_Wheels_RakeSegments_TPU', 'TPU 95A',
+     [('Wheel', 55, 60, False), ('Wheel', 145, 60, False), ('Wheel', 55, 150, False), ('Wheel', 145, 150, False),
+      ('RakeSegment', 225, 105, True), ('RakeSegment', 255, 105, True), ('RakeSegment', 285, 105, True)]),
+    ('Plate4_Axles_Pins_Retainers_PETG', 'PETG',
+     [('Axle', 110, 130, False), ('Axle', 110, 160, False), ('Axle', 110, 190, False), ('Axle', 110, 220, False),
+      ('WheelRetainer', 160, 135, False), ('WheelRetainer', 185, 135, False),
+      ('WheelRetainer', 160, 175, False), ('WheelRetainer', 185, 175, False),
+      ('AxleLockPin', 210, 140, False), ('AxleLockPin', 225, 140, False),
+      ('AxleLockPin', 240, 140, False), ('AxleLockPin', 255, 140, False),
+      ('RakeLockPin', 210, 185, False), ('RakeLockPin', 225, 185, False), ('RakeLockPin', 240, 185, False)]),
+]
+
+
+def _write_3mf(path, objects, items, plate_name):
+    """Minimal 3MF core file: one mesh resource per distinct part, one build item
+    per copy (3MF row-vector transforms, millimetres)."""
+    import zipfile
+    from xml.sax.saxutils import escape
+    res, build = [], []
+    for oid, (name, mesh) in enumerate(objects, start=1):
+        pts, tris = mesh.Topology
+        v = ''.join(f'<vertex x="{p.x:.4f}" y="{p.y:.4f}" z="{p.z:.4f}"/>' for p in pts)
+        t = ''.join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in tris)
+        res.append(f'<object id="{oid}" name="{escape(name)}" type="model"><mesh><vertices>{v}</vertices>'
+                   f'<triangles>{t}</triangles></mesh></object>')
+    for oid, x, y, rot in items:
+        m = '0 1 0 -1 0 0 0 0 1' if rot else '1 0 0 0 1 0 0 0 1'
+        build.append(f'<item objectid="{oid}" transform="{m} {x:.3f} {y:.3f} 0"/>')
+    model = ('<?xml version="1.0" encoding="UTF-8"?>'
+             '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+             f'<metadata name="Title">{escape(plate_name)}</metadata><metadata name="Application">FreeCAD generate_roof_head.py</metadata>'
+             f'<resources>{"".join(res)}</resources><build>{"".join(build)}</build></model>')
+    types = ('<?xml version="1.0" encoding="UTF-8"?>'
+             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+             '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Target="/3D/3dmodel.model" Id="rel0" '
+            'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml', types)
+        z.writestr('_rels/.rels', rels)
+        z.writestr('3D/3dmodel.model', model)
+
+
+def export_print_plates(doc, out):
+    """Write one 3MF per plate; checks every copy is on the bed with >= 3 mm spacing
+    and that each plate holds the full quantity of its parts."""
+    s = doc.Params
+    bed_x, bed_y = _q(s, 'BedX'), _q(s, 'BedY')
+    qty = {name: n for name, n, _, _ in PRINTED}
+    placed = {}
+    summary = []
+    for plate, material, layout in PLATES:
+        meshes, ids, items, boxes = [], {}, [], []
+        for name, x, y, rot in layout:
+            if name not in ids:
+                shp = print_shape(doc, name)
+                mesh = MeshPart.meshFromShape(Shape=shp, LinearDeflection=0.05,
+                                              AngularDeflection=math.radians(8), Relative=False)
+                assert mesh.isSolid() and not mesh.hasNonManifolds(), f'{name}: bad mesh'
+                meshes.append((name, mesh))
+                ids[name] = (len(meshes), shp.optimalBoundingBox())
+            oid, bb = ids[name]
+            w, d = (bb.YLength, bb.XLength) if rot else (bb.XLength, bb.YLength)
+            box = (x - w / 2, y - d / 2, x + w / 2, y + d / 2)
+            assert box[0] >= 0 and box[1] >= 0 and box[2] <= bed_x and box[3] <= bed_y, f'{plate}: {name} off the bed {box}'
+            for other in boxes:
+                gap = max(other[0] - box[2], box[0] - other[2], other[1] - box[3], box[1] - other[3])
+                assert gap >= 3, f'{plate}: {name} at ({x},{y}) is {gap:.1f} mm from a neighbour'
+            boxes.append(box)
+            items.append((oid, x, y, rot))
+            placed[name] = placed.get(name, 0) + 1
+        path = out / 'print' / f'{plate}.3mf'
+        _write_3mf(path, meshes, items, plate)
+        summary.append(dict(file=f'print/{plate}.3mf', material=material,
+                            parts={n: sum(1 for l in layout if l[0] == n) for n in dict.fromkeys(l[0] for l in layout)}))
+    for name, n in qty.items():
+        if n:                                   # optional nozzle inserts (qty 0) are not plated
+            assert placed.get(name) == n, f'{name}: {placed.get(name, 0)} on plates, need {n}'
+    (out / 'print' / 'plates.json').write_text(json.dumps(summary, indent=2) + '\n')
+    return summary
+
+
 def _export_step(shapes, path):
     Part.makeCompound(shapes).exportStep(str(path))
 
@@ -1030,6 +1121,7 @@ def export_model(doc, output_dir=None):
         mesh.write(str(out / 'print' / f'{name}.stl'))
         manifest.append(dict(file=f'print/{name}.stl', qty=qty or 'optional, 0-NozzleCount', material=mat, orientation=orient))
     (out / 'print' / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    report['print_plates'] = export_print_plates(doc, out)
     (out / 'geometry-validation.json').write_text(json.dumps(report, indent=2) + '\n')
     for old in ('ManifoldBody', 'RakeComb', 'Wheel'):
         for ext in ('stl', 'step'):
