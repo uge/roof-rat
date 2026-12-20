@@ -25,6 +25,12 @@ These open directly in Bambu Studio. Each part is a separate object, already ori
 | `Plate4_Axles_Retainers_RakePins_PETG.3mf` | PETG | 4 axles, 4 wheel retainers, 3 rake lock pins |
 | `Plate5_AxlePins_WheelCovers_PETG.3mf` | PETG | 4 axle lock pins (0.6 mm clearance), 4 wheel covers. Also serves as the refit plate for a head that's already printed |
 
+There is also one extra plate for a different printer. It isn't part of the full set above and isn't counted in the build quantities:
+
+| Plate | Material | Contents |
+| --- | --- | --- |
+| `Plate_A1_AxleLockPins_PETG.3mf` | PETG | 4 axle lock pins, centred on the Bambu A1's 256 × 256 bed. Use it to reprint just the looser pins on an A1 |
+
 The build checks that every copy sits on the bed with at least 3 mm between parts, and that the plates hold exactly the quantities in the table below (`plates.json`). These are plain 3MF files, so Bambu Studio may ask to load them as geometry only. Pick your printer and filament profiles after loading. Turn on tree supports for the lid (around the socket sides) and use 100 % infill or 6 walls for the axles.
 
 ## Printed parts (`exports/print/`, already oriented for the bed)
