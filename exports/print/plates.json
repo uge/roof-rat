@@ -22,13 +22,27 @@
     }
   },
   {
-    "file": "print/Plate4_Axles_Pins_Retainers_PETG.3mf",
+    "file": "print/Plate4_Axles_Retainers_RakePins_PETG.3mf",
     "material": "PETG",
     "parts": {
       "Axle": 4,
       "WheelRetainer": 4,
-      "AxleLockPin": 4,
       "RakeLockPin": 3
+    }
+  },
+  {
+    "file": "print/Plate5_AxlePins_WheelCovers_PETG.3mf",
+    "material": "PETG",
+    "parts": {
+      "WheelCover": 4,
+      "AxleLockPin": 4
+    }
+  },
+  {
+    "file": "print/Plate_A1_AxleLockPins_PETG.3mf",
+    "material": "PETG",
+    "parts": {
+      "AxleLockPin": 4
     }
   }
 ]

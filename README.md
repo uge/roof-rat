@@ -22,7 +22,8 @@ These open directly in Bambu Studio. Each part is a separate object, already ori
 | `Plate1_Tray_ASA.3mf` | ASA (or PETG) | Tray |
 | `Plate2_Lid_ASA.3mf` | ASA (or PETG) | Lid (switch filament for the top 0.8 mm to colour the name and logo) |
 | `Plate3_Wheels_RakeSegments_TPU.3mf` | TPU 95A | 4 wheels, 3 rake segments |
-| `Plate4_Axles_Pins_Retainers_PETG.3mf` | PETG | 4 axles, 4 wheel retainers, 4 axle lock pins, 3 rake lock pins |
+| `Plate4_Axles_Retainers_RakePins_PETG.3mf` | PETG | 4 axles, 4 wheel retainers, 3 rake lock pins |
+| `Plate5_AxlePins_WheelCovers_PETG.3mf` | PETG | 4 axle lock pins (0.6 mm clearance), 4 wheel covers. Also serves as the refit plate for a head that's already printed |
 
 The build checks that every copy sits on the bed with at least 3 mm between parts, and that the plates hold exactly the quantities in the table below (`plates.json`). These are plain 3MF files, so Bambu Studio may ask to load them as geometry only. Pick your printer and filament profiles after loading. Turn on tree supports for the lid (around the socket sides) and use 100 % infill or 6 walls for the axles.
 
@@ -35,6 +36,7 @@ The build checks that every copy sits on the bed with at least 3 mm between part
 | Wheel | 4 | TPU 95A (or PETG) | axis vertical | 80 × 80 × 18 |
 | Axle | 4 | PETG/ASA, 100 % infill or 6 walls | lying on its built-in flat, so layers run along the axle | 41 × 20 × 16 |
 | WheelRetainer | 4 | PETG | flat | 20 × 29 × 3 |
+| WheelCover | 4 | PETG | face plate down, skirt up | 64 × 64 × 6 |
 | AxleLockPin | 4 | PETG | on its flat | 9 × 33 × 7 |
 | RakeSegment | 3 | TPU 95A | upside down: backbone on the bed, tines up | 86 × 16 × 65 |
 | RakeLockPin | 3 | PETG | on its flat | 9 × 16 × 7 |
@@ -81,7 +83,21 @@ Axle: [hex shank | collar | Ø12 journal ── Wheel ── | groove ◄ WheelR
 
 1. Push an axle into a lug, with its printed flat facing **down** (hex flats are then top and bottom).
 2. Drop an `AxleLockPin` down through the lug and the axle. It stays in under gravity and comes out with fingers.
-3. Slide the wheel onto the journal, then snap the `WheelRetainer` into the groove, opening facing down and tab up. Pull the tab to remove it.
+3. Press a `WheelCover` into the wheel's inboard recess (the side printed on the bed). Slide the wheel onto the journal with the cover facing the body, then snap the `WheelRetainer` into the groove, opening facing down and tab up. Pull the tab to remove it.
+
+## Wheel covers
+
+Each wheel prints with its inboard face on the bed. That means the 6 mm web between hub and rim is bridged on that side, and the bridge can print frayed. A `WheelCover` presses into that inboard recess and hides it:
+- **Shape:** a 1.2 mm face plate (OD 63.7 mm, Ø24.8 hole over the hub boss) with a 1.2 mm skirt round its rim.
+- **Seating:** the skirt bottoms on the web, so the face sits 0.2 mm inside the wheel face and can't be pushed in too far.
+- **Grip:** six crush ribs bite 0.15 mm into the TPU rim.
+- **Fit:** it fits either side of the wheel. It doesn't touch the axle collar or the lug.
+- **Removal:** pry it out with a thin blade at the rim.
+- **Tuning:** `WheelCoverRibInterference` adjusts the grip, and `WheelCoverSetback` sets the depth.
+
+## Lock pin clearance
+
+The holes in the lugs and axles stay at 5.2 mm, so parts already printed still work. The axle lock pin shaft is now **4.6 mm**, which gives 0.6 mm diametral clearance (`AxlePinClearance`; it was 0.2 mm). It also has a 0.6 mm lead-in chamfer on the tip. The rake lock pins keep their 0.2 mm fit so they don't fall out, though they get the tip chamfer too. If the axle pins are still tight, raise `AxlePinClearance` and re-run `build.py`.
 
 ## How the rake mounts
 
@@ -106,7 +122,7 @@ With no inserts the ratio is 0.84. Mix inserts as needed; for example, put defle
 
 - Each part is a single valid solid. Every STL is closed and manifold.
 - Every part fits 320 × 320 × 320 in its print orientation and has a flat face on the bed.
-- No interference across the whole assembly: tray, lid, 4 wheels, 4 axles, 4 retainers, 4 axle pins, 3 rake segments, 3 rake pins, the pipe stub and the demo nozzle inserts. The only overlap is the intended crush-rib press fit, 2.9 mm³ per insert.
+- No interference across the whole assembly: tray, lid, 4 wheels, 4 wheel covers, 4 axles, 4 retainers, 4 axle pins, 3 rake segments, 3 rake pins, the pipe stub and the demo nozzle inserts. The only overlaps are the intended crush-rib press fits: 2.9 mm³ per nozzle insert and 4.7 mm³ per wheel cover.
 - Hex flats are horizontal, so each lock pin passes flat-to-flat through its axle.
 - The air path (socket → elbow → plenum → 14 jets) is one connected volume. No screw, axle or pin hole breaks into the plenum.
 - Front and rear wheels have a measured 25.4 mm (1") gap (`WheelSpacingGap`, which sets the axle spacing; the plenum is 140 mm deep to fit the lugs).

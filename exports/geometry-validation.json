@@ -58,15 +58,25 @@
       "bed_contact_mm2": 286,
       "solid_mass_g_each": 1.1
     },
+    "WheelCover": {
+      "qty": 4,
+      "print_bbox_mm": [
+        63.7,
+        64.3,
+        5.8
+      ],
+      "bed_contact_mm2": 2704,
+      "solid_mass_g_each": 5.5
+    },
     "AxleLockPin": {
       "qty": 4,
       "print_bbox_mm": [
         9.0,
-        33.0,
+        37.0,
         6.6
       ],
-      "bed_contact_mm2": 105,
-      "solid_mass_g_each": 0.9
+      "bed_contact_mm2": 70,
+      "solid_mass_g_each": 0.8
     },
     "RakeLockPin": {
       "qty": 3,
@@ -75,7 +85,7 @@
         16.0,
         6.6
       ],
-      "bed_contact_mm2": 59,
+      "bed_contact_mm2": 58,
       "solid_mass_g_each": 0.5
     },
     "NozzleRestrictor": {
@@ -129,12 +139,17 @@
       "solid_mass_g_each": 55.7
     }
   },
+  "axle_pin_diametral_clearance_mm": 0.6,
   "interference": "none (except intended crush-rib press fit)",
   "insert_crush_rib_overlap_mm3": {
     "Tray/DemoNozzleDeflector": 2.858,
     "Tray/DemoNozzleFan": 2.858,
     "Tray/DemoNozzleRestrictor": 2.858,
-    "Tray/DemoNozzleBlank": 2.858
+    "Tray/DemoNozzleBlank": 2.858,
+    "WheelRUp/CoverRUp": 4.702,
+    "WheelRDown/CoverRDown": 4.702,
+    "WheelLUp/CoverLUp": 4.702,
+    "WheelLDown/CoverLDown": 4.702
   },
   "wheel_gap_mm": 25.4,
   "rake_tip_z_nominal": 3.75,
@@ -154,7 +169,7 @@
     207.7,
     139.9
   ],
-  "printed_mass_100pct_g": 1315,
+  "printed_mass_100pct_g": 1337,
   "print_plates": [
     {
       "file": "print/Plate1_Tray_ASA.3mf",
@@ -179,13 +194,27 @@
       }
     },
     {
-      "file": "print/Plate4_Axles_Pins_Retainers_PETG.3mf",
+      "file": "print/Plate4_Axles_Retainers_RakePins_PETG.3mf",
       "material": "PETG",
       "parts": {
         "Axle": 4,
         "WheelRetainer": 4,
-        "AxleLockPin": 4,
         "RakeLockPin": 3
+      }
+    },
+    {
+      "file": "print/Plate5_AxlePins_WheelCovers_PETG.3mf",
+      "material": "PETG",
+      "parts": {
+        "WheelCover": 4,
+        "AxleLockPin": 4
+      }
+    },
+    {
+      "file": "print/Plate_A1_AxleLockPins_PETG.3mf",
+      "material": "PETG",
+      "parts": {
+        "AxleLockPin": 4
       }
     }
   ]

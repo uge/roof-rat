@@ -30,6 +30,12 @@
     "orientation": "flat"
   },
   {
+    "file": "print/WheelCover.stl",
+    "qty": 4,
+    "material": "PETG",
+    "orientation": "face plate down, skirt up"
+  },
+  {
     "file": "print/AxleLockPin.stl",
     "qty": 4,
     "material": "PETG",

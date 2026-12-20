@@ -106,6 +106,12 @@ PARAMETERS = [
     ('WheelHubDiameter', '24 mm', 'Hub boss diameter'),
     ('WheelWeb', '6 mm', 'Web thickness between hub and rim'),
     ('WheelRim', '8 mm', 'Radial rim thickness'),
+    ('WheelCoverPlate', '1.2 mm', 'Wheel cover face plate thickness'),
+    ('WheelCoverSkirt', '1.2 mm', 'Wheel cover skirt wall (bears on the web)'),
+    ('WheelCoverClearance', '0.3 mm', 'Diametral clearance of the skirt in the rim recess'),
+    ('WheelCoverRibInterference', '0.15 mm', 'Radial interference of the cover crush ribs'),
+    ('WheelCoverHubClearance', '0.8 mm', 'Diametral clearance of the cover over the hub boss'),
+    ('WheelCoverSetback', '0.2 mm', 'Cover face sits this far inside the wheel face'),
     ('WheelSpacingGap', '25.4 mm', 'Clear gap between front and rear wheels (1 in)'),
     ('LugLength', '16 mm', 'Axle lug projection beyond side wall'),
     ('LugWidth', '28 mm', 'Axle lug width along slope'),
@@ -125,9 +131,16 @@ PARAMETERS = [
     ('AxlePrintFlat', '5.8 mm', 'Flat trimmed under the axle for printing (flat faces down)'),
     # --- lock pins ---------------------------------------------------------
     ('LockPinDiameter', '5 mm', 'Lock pin shaft diameter'),
-    ('LockPinClearance', '0.2 mm', 'Diametral hole clearance (snug)'),
+    ('LockPinClearance', '0.2 mm', 'Diametral hole clearance over LockPinDiameter (sets the holes)'),
+    ('AxlePinClearance', '0.6 mm', 'Diametral clearance of the axle lock pin in its 5.2 mm hole'),
+    ('PinTipChamfer', '0.6 mm', 'Lead-in chamfer on the lock pin tip'),
     ('LockPinInset', '7 mm', 'Axle lock pin distance in from lug face'),
-    ('AxlePinLength', '30 mm', 'Axle lock pin shaft length'),
+    ('AxlePinLength', '34 mm', 'Axle lock pin shaft length (tip clears the lug underside by ~4 mm)'),
+    ('PinBarbHeight', '3.5 mm', 'Axle lock pin expanding barb: lead-in cone length'),
+    ('PinBarbDiameter', '6.4 mm', 'Axle lock pin barb max diameter (hole is 5.2 mm; slot closes it to ~5.0 mm)'),
+    ('PinBarbTipDiameter', '3.8 mm', 'Axle lock pin barb diameter at the tip'),
+    ('PinSlotWidth', '1.4 mm', 'Axle lock pin split-tip slot width'),
+    ('PinSlotLength', '15 mm', 'Axle lock pin split-tip slot length from the tip'),
     ('RakePinLength', '13 mm', 'Rake lock pin shaft length'),
     ('LockPinHeadDiameter', '9 mm', 'Pin head diameter'),
     ('LockPinHeadHeight', '3 mm', 'Pin head height'),
@@ -178,6 +191,10 @@ DERIVED = [
     ('JournalEnd', 'AxleCollarLength + WheelGap + WheelWidth + WheelEndPlay', 'Groove start from lug face'),
     ('WheelCentreX', 'AxleBaseX + AxleCollarLength + WheelGap + WheelWidth / 2', 'Wheel centre X'),
     ('LockPinHole', 'LockPinDiameter + LockPinClearance', 'Lock pin hole diameter'),
+    ('AxlePinDiameter', 'LockPinHole - AxlePinClearance', 'Axle lock pin shaft diameter'),
+    ('WheelCoverOD', 'WheelDiameter - 2 * WheelRim - WheelCoverClearance', 'Wheel cover skirt OD'),
+    ('WheelCoverID', 'WheelHubDiameter + WheelCoverHubClearance', 'Wheel cover hole over the hub'),
+    ('WheelCoverHeight', '(WheelWidth - WheelWeb) / 2 - WheelCoverSetback', 'Cover face to skirt end'),
     ('SegmentPitch', 'TinesPerSegment * TinePitch', 'Rail / segment spacing'),
     ('SegmentWidth', 'SegmentPitch - SegmentGap', 'Segment width'),
     ('RailBottom', 'RakeBottom + RakeAdjustStep - 5 mm', 'Rail starts above the tines at the highest setting'),
@@ -665,19 +682,62 @@ def build_clip(doc):
     return clip
 
 
-def build_pin(doc, name, length_alias):
-    """Lock pin: shaft from z=-L to 0, head on top, print flat on the -Y side."""
+def build_pin(doc, name, length_alias, dia_alias='LockPinDiameter', barb=False):
+    """Lock pin: shaft from z=-L to 0 with a chamfered tip, head on top, print flat on the -Y side."""
     p = P
-    shaft = _cyl(doc, f'{name}Shaft', f'{p}LockPinDiameter / 2', f'{p}{length_alias} + 0.01 mm',
-                 z=f'-{p}{length_alias}')
+    d, c = f'{p}{dia_alias}', f'{p}PinTipChamfer'
+    shaft = _cyl(doc, f'{name}Shaft', f'{d} / 2', f'{p}{length_alias} - {c} + 0.01 mm',
+                 z=f'-{p}{length_alias} + {c}')
+    tip = doc.addObject('Part::Cone', f'{name}Tip')
+    if barb:
+        # arrowhead: lead-in cone up to a flat shoulder wider than the hole; the slot lets it squeeze through
+        _set(shaft, Height=f'{p}{length_alias} - {p}PinBarbHeight + 0.01 mm')
+        _placement(shaft, z=f'-{p}{length_alias} + {p}PinBarbHeight')
+        _set(tip, Radius1=f'{p}PinBarbTipDiameter / 2', Radius2=f'{p}PinBarbDiameter / 2', Height=f'{p}PinBarbHeight')
+    else:
+        _set(tip, Radius1=f'{d} / 2 - {c}', Radius2=f'{d} / 2', Height=c)
+    _placement(tip, z=f'-{p}{length_alias}')
     head = _cyl(doc, f'{name}Head', f'{p}LockPinHeadDiameter / 2', f'{p}LockPinHeadHeight')
-    solid = _fuse(doc, f'{name}Solid', [shaft, head])
+    solid = _fuse(doc, f'{name}Solid', [shaft, tip, head])
+    fused = solid
+    if barb:
+        slot = _box(doc, f'{name}Slot', f'{p}PinSlotWidth', f'{p}LockPinHeadDiameter + 2 mm',
+                    f'{p}PinSlotLength + 1 mm', x=f'-{p}PinSlotWidth / 2', y=f'-({p}LockPinHeadDiameter + 2 mm) / 2',
+                    z=f'-{p}{length_alias} - 1 mm')
+        solid = _cut(doc, f'{name}Split', solid, slot)
     keep = _box(doc, f'{name}FlatKeep', f'{p}LockPinHeadDiameter + 2 mm', f'{p}LockPinHeadDiameter',
                 f'{p}{length_alias} + {p}LockPinHeadHeight + 2 mm',
                 x=f'-({p}LockPinHeadDiameter + 2 mm) / 2', y=f'-{p}LockPinFlat', z=f'-{p}{length_alias} - 1 mm')
     pin = _common(doc, name, solid, keep)
-    _hide(shaft, head, solid, keep)
+    _hide(shaft, tip, head, fused, solid, keep)
+    if barb:
+        _hide(slot)
     return pin
+
+
+def build_wheel_cover(doc):
+    """Press-in cover for the wheel's side recess (hides the bridged web underside).
+    Print frame: face plate on the bed (z=0), skirt up; in use the skirt end bears on
+    the web and six crush ribs grip the TPU rim."""
+    p = P
+    od, h = f'{p}WheelCoverOD', f'{p}WheelCoverHeight'
+    outer = _cyl(doc, 'CoverOuter', f'{od} / 2', h)
+    pocket = _cyl(doc, 'CoverPocket', f'{od} / 2 - {p}WheelCoverSkirt', h, z=f'{p}WheelCoverPlate')
+    hole = _cyl(doc, 'CoverHubHole', f'{p}WheelCoverID / 2', f'{h} + 2 mm', z='-1 mm')
+    ribs = []
+    r_in = f'({od} / 2 - 0.5 mm)'
+    for k in range(6):
+        th = 30 + 60 * k
+        c, sn = math.cos(math.radians(th)), math.sin(math.radians(th))
+        ribs.append(_box(doc, f'CoverRib{k}', f'{p}WheelDiameter / 2 - {p}WheelRim + {p}WheelCoverRibInterference - {r_in}',
+                         '1.2 mm', f'{h} - 1.5 mm',
+                         x=f'{r_in} * {c:.6f} + 0.6 mm * {sn:.6f}', y=f'{r_in} * {sn:.6f} - 0.6 mm * {c:.6f}',
+                         z='1.5 mm', rot=R(V(0, 0, 1), th)))
+    tool = _fuse(doc, 'CoverTool', [pocket, hole], refine=False)
+    ring = _cut(doc, 'CoverRing', outer, tool)
+    cover = _fuse(doc, 'WheelCover', [ring] + ribs)
+    _hide(outer, pocket, hole, tool, ring, *ribs)
+    return cover
 
 
 def build_rake_segment(doc, n_tines):
@@ -799,9 +859,9 @@ def _link(doc, name, target, rot=None, **xyz):
     return link
 
 
-def place_parts(doc, wheel, axle, clip, axle_pin, seg, rake_pin, n_seg):
+def place_parts(doc, wheel, axle, clip, axle_pin, seg, rake_pin, n_seg, cover):
     p = P
-    links = {'wheels': [], 'axles': [], 'clips': [], 'axle_pins': [], 'segments': [], 'rake_pins': []}
+    links = {'covers': [], 'wheels': [], 'axles': [], 'clips': [], 'axle_pins': [], 'segments': [], 'rake_pins': []}
     clip_rot_r = R(V(1, 1, 1), 120)                       # print XY -> YZ, thickness -> +X, tab -> +Z
     clip_rot_l = R(V(0, 0, 1), 180).multiply(clip_rot_r)
     for sx, sname in ((1, 'R'), (-1, 'L')):
@@ -809,6 +869,10 @@ def place_parts(doc, wheel, axle, clip, axle_pin, seg, rake_pin, n_seg):
             tag = sname + yname
             ys, zs = f'{sy} * {p}AxleY', f'{p}AxleZ'
             links['wheels'].append(_link(doc, f'Wheel{tag}', wheel, x=f'{sx} * {p}WheelCentreX', y=ys, z=zs))
+            # cover in the inboard recess (the side printed on the bed), skirt pointing outboard
+            links['covers'].append(_link(doc, f'Cover{tag}', cover, rot=R(V(0, 1, 0), 90 * sx),
+                                         x=f'{sx} * ({p}WheelCentreX - {p}WheelWidth / 2 + {p}WheelCoverSetback)',
+                                         y=ys, z=zs))
             links['axles'].append(_link(doc, f'Axle{tag}', axle, rot=None if sx > 0 else R(V(0, 0, 1), 180),
                                         x=f'{sx} * {p}AxleBaseX', y=ys, z=zs))
             links['clips'].append(_link(doc, f'Retainer{tag}', clip, rot=clip_rot_r if sx > 0 else clip_rot_l,
@@ -821,7 +885,7 @@ def place_parts(doc, wheel, axle, clip, axle_pin, seg, rake_pin, n_seg):
         links['segments'].append(_link(doc, f'Segment{k}', seg, x=x))
         links['rake_pins'].append(_link(doc, f'RakePin{k}', rake_pin, rot=R(V(1, 0, 0), -90),
                                         x=x, y=f'{p}RakeOuterY', z=f'{p}RakeMountZ'))
-    for o in (wheel, axle, clip, axle_pin, seg, rake_pin):
+    for o in (wheel, axle, clip, axle_pin, seg, rake_pin, cover):
         o.Visibility = False
     return links
 
@@ -850,10 +914,11 @@ def create_model(output_dir=None, export=True):
     tray = build_tray(doc, n_jets, n_seg)
     lid = build_lid(doc, n_jets)
     wheel, axle, clip = build_wheel(doc), build_axle(doc), build_clip(doc)
-    axle_pin = build_pin(doc, 'AxleLockPin', 'AxlePinLength')
+    axle_pin = build_pin(doc, 'AxleLockPin', 'AxlePinLength', 'AxlePinDiameter', barb=True)
     rake_pin = build_pin(doc, 'RakeLockPin', 'RakePinLength')
     seg = build_rake_segment(doc, n_tines)
-    links = place_parts(doc, wheel, axle, clip, axle_pin, seg, rake_pin, n_seg)
+    cover = build_wheel_cover(doc)
+    links = place_parts(doc, wheel, axle, clip, axle_pin, seg, rake_pin, n_seg, cover)
     inserts = build_nozzle_inserts(doc)
     links['nozzles'] = place_nozzle_demo(doc, inserts, n_jets)
     pipe, roof = build_reference(doc)
@@ -877,6 +942,7 @@ PRINTED = [
     ('Wheel', 4, 'TPU 95A (or PETG)', 'axis vertical'),
     ('Axle', 4, 'PETG/ASA, 100% infill or 6 walls', 'lying on its flat (layers along the axle)'),
     ('WheelRetainer', 4, 'PETG', 'flat'),
+    ('WheelCover', 4, 'PETG', 'face plate down, skirt up'),
     ('AxleLockPin', 4, 'PETG', 'lying on its flat'),
     ('RakeLockPin', 3, 'PETG', 'lying on its flat'),
     ('NozzleRestrictor', 0, 'PETG/ASA', 'optional, as needed: shank end down'),
@@ -969,10 +1035,17 @@ def validate_geometry(doc):
             v = shapes[a].common(shapes[b]).Volume
             if v > 1e-3:
                 clashes[f'{a}/{b}'] = round(v, 3)
-    ribs = {k: v for k, v in clashes.items() if k.startswith('Tray/DemoNozzle')}
+    ribs = {k: v for k, v in clashes.items() if k.startswith('Tray/DemoNozzle')
+            or (k.split('/')[0].startswith('Wheel') and k.split('/')[1].startswith('Cover'))
+            or (k.split('/')[0].startswith('Cover') and k.split('/')[1].startswith('Wheel'))}
     clashes = {k: v for k, v in clashes.items() if k not in ribs}
     assert not clashes, clashes
-    assert all(v < 5 for v in ribs.values()), f'insert press fit too tight: {ribs}'
+    assert all(v < 5 for v in ribs.values()), f'press fit too tight: {ribs}'
+    cover_fits = [k for k in ribs if 'Cover' in k]
+    assert len(cover_fits) == 4, f'every wheel cover should grip its wheel: {cover_fits}'
+    pin_gap = _q(s, 'LockPinHole') - _q(s, 'AxlePinDiameter')
+    assert pin_gap >= 0.5, f'axle pin clearance only {pin_gap:.2f} mm'
+    r['axle_pin_diametral_clearance_mm'] = round(pin_gap, 2)
     r['interference'] = 'none (except intended crush-rib press fit)'
     r['insert_crush_rib_overlap_mm3'] = ribs
     for n in [k for k in names if k.startswith('DemoNozzle')]:
@@ -1017,13 +1090,24 @@ PLATES = [
     ('Plate3_Wheels_RakeSegments_TPU', 'TPU 95A',
      [('Wheel', 55, 60, False), ('Wheel', 145, 60, False), ('Wheel', 55, 150, False), ('Wheel', 145, 150, False),
       ('RakeSegment', 225, 105, True), ('RakeSegment', 255, 105, True), ('RakeSegment', 285, 105, True)]),
-    ('Plate4_Axles_Pins_Retainers_PETG', 'PETG',
+    ('Plate4_Axles_Retainers_RakePins_PETG', 'PETG',
      [('Axle', 110, 130, False), ('Axle', 110, 160, False), ('Axle', 110, 190, False), ('Axle', 110, 220, False),
       ('WheelRetainer', 160, 135, False), ('WheelRetainer', 185, 135, False),
       ('WheelRetainer', 160, 175, False), ('WheelRetainer', 185, 175, False),
-      ('AxleLockPin', 210, 140, False), ('AxleLockPin', 225, 140, False),
-      ('AxleLockPin', 240, 140, False), ('AxleLockPin', 255, 140, False),
-      ('RakeLockPin', 210, 185, False), ('RakeLockPin', 225, 185, False), ('RakeLockPin', 240, 185, False)]),
+      ('RakeLockPin', 210, 160, False), ('RakeLockPin', 225, 160, False), ('RakeLockPin', 240, 160, False)]),
+    # also the refit plate for already-printed heads: looser axle pins + wheel recess covers
+    ('Plate5_AxlePins_WheelCovers_PETG', 'PETG',
+     [('WheelCover', 50, 50, False), ('WheelCover', 125, 50, False),
+      ('WheelCover', 50, 125, False), ('WheelCover', 125, 125, False),
+      ('AxleLockPin', 180, 60, False), ('AxleLockPin', 195, 60, False),
+      ('AxleLockPin', 210, 60, False), ('AxleLockPin', 225, 60, False)]),
+]
+
+# Extra single-purpose plates for other printers (not counted against the build quantities).
+# Bambu A1: 256 x 256 mm bed.
+EXTRA_PLATES = [
+    ('Plate_A1_AxleLockPins_PETG', 'PETG', 256, 256,
+     [('AxleLockPin', 128 + 14 * (k - 1.5), 128, False) for k in range(4)]),
 ]
 
 
@@ -1061,6 +1145,13 @@ def _write_3mf(path, objects, items, plate_name):
 
 
 def export_print_plates(doc, out):
+    summary = _export_plates(doc, out, [(p, m, None, None, l) for p, m, l in PLATES], count=True)
+    summary += _export_plates(doc, out, EXTRA_PLATES, count=False)
+    (out / 'print' / 'plates.json').write_text(json.dumps(summary, indent=2) + '\n')
+    return summary
+
+
+def _export_plates(doc, out, plates, count):
     """Write one 3MF per plate; checks every copy is on the bed with >= 3 mm spacing
     and that each plate holds the full quantity of its parts."""
     s = doc.Params
@@ -1068,7 +1159,11 @@ def export_print_plates(doc, out):
     qty = {name: n for name, n, _, _ in PRINTED}
     placed = {}
     summary = []
-    for plate, material, layout in PLATES:
+    for plate, material, pbx, pby, layout in plates:
+        if pbx:
+            bed_x, bed_y = pbx, pby
+        else:
+            bed_x, bed_y = _q(s, 'BedX'), _q(s, 'BedY')
         meshes, ids, items, boxes = [], {}, [], []
         for name, x, y, rot in layout:
             if name not in ids:
@@ -1092,10 +1187,9 @@ def export_print_plates(doc, out):
         _write_3mf(path, meshes, items, plate)
         summary.append(dict(file=f'print/{plate}.3mf', material=material,
                             parts={n: sum(1 for l in layout if l[0] == n) for n in dict.fromkeys(l[0] for l in layout)}))
-    for name, n in qty.items():
+    for name, n in (qty.items() if count else ()):
         if n:                                   # optional nozzle inserts (qty 0) are not plated
             assert placed.get(name) == n, f'{name}: {placed.get(name, 0)} on plates, need {n}'
-    (out / 'print' / 'plates.json').write_text(json.dumps(summary, indent=2) + '\n')
     return summary
 
 
